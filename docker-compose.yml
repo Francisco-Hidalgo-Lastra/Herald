@@ -1,0 +1,45 @@
+# Local stand-ins: Postgres for Neon, GreenMail for Gmail and Outlook IMAP.
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      HERALD_ENVIRONMENT: local
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: herald
+      POSTGRES_PASSWORD: herald
+      POSTGRES_DB: herald
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U herald -d herald"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  greenmail:
+    image: greenmail/standalone:2.1.15
+    environment:
+      # test.all opens every protocol on the 3000-range ports. users.login=email makes the
+      # full address the IMAP login, as with Gmail and Outlook.
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.all
+        -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=demo:demo-password@herald.test
+        -Dgreenmail.users.login=email
+    ports:
+      - "3025:3025"  # SMTP, for delivering test mail
+      - "3143:3143"  # IMAP
+      - "3993:3993"  # IMAPS
+
+volumes:
+  postgres-data:
